@@ -29,6 +29,13 @@ The group has chosen the recipe-book idea, Firebase Authentication, and the init
 - Containers: Docker and Docker Compose
 - Teamwork: Git, GitHub Issues, and GitHub Projects
 
+## Why we chose these additional libraries
+
+- **Firebase (`firebase` and `firebase-admin`)**: The frontend will use Firebase for sign-in, and the backend will use Firebase Admin to verify users’ sign-in tokens.
+- **Tailwind CSS (`tailwindcss` and `@tailwindcss/vite`)**: The existing frontend uses Tailwind to style the pages and match our Figma design.
+- **CORS (`cors`)**: It lets the Vite frontend call the API while they run on different local ports.
+- **tsx**: It runs the TypeScript backend directly during development and restarts it when files change.
+
 ## Repository layout
 
 ```text
