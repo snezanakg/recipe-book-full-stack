@@ -11,7 +11,7 @@ import type { User } from "./User.js";
 
 const { DataTypes, Model } = SequelizePackage;
 
-export type RecipeIngredient = {
+export type RecipeLegacyIngredient = {
   name: string;
   amount: string;
   unit: string;
@@ -29,7 +29,7 @@ export class Recipe extends Model<
   declare time: number;
   declare difficulty: string;
   declare image: string;
-  declare ingredients: RecipeIngredient[];
+  declare ingredients: RecipeLegacyIngredient[];
   declare steps: string[];
   declare servings: CreationOptional<number | null>;
   declare createdAt: CreationOptional<Date>;
