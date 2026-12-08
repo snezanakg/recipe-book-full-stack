@@ -66,7 +66,38 @@ Requirements: Docker Desktop with Docker Compose, or Node.js 24+ and PostgreSQL.
 8. The protected `GET /api/me` endpoint accepts `Authorization: Bearer <Firebase ID token>` and returns the verified user's UID and email.
 
 For local development without Docker, start PostgreSQL and the backend with `cd backend; npm run dev`. In a second terminal at the repository root, run `npm run dev` for Vite.
+## Docker commands
 
+Start all services in the background:
+
+```bash
+docker compose up -d --build
+```
+
+Check container status and health:
+
+```bash
+docker compose ps
+```
+
+View container logs:
+
+```bash
+docker compose logs -f
+```
+
+Stop the application:
+
+```bash
+docker compose down
+```
+
+PostgreSQL data is preserved in a named Docker volume.
+
+The backend waits for PostgreSQL to become healthy before starting.
+The frontend waits for the backend API health check to pass.
+
+Keep environment files and Firebase credentials private.
 ## Scripts
 
 Frontend (repository root):
