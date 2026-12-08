@@ -121,3 +121,22 @@ Backend (`cd backend`):
 - Each person should make their own commits and be able to explain the code they contributed.
 
 See [docs/PROJECT-PLAN.md](docs/PROJECT-PLAN.md) and [docs/DATA-MODEL.md](docs/DATA-MODEL.md).
+
+## Running API tests 
+Start the database:
+``` bash 
+docker compose up -d database
+```
+
+Create a separate test database (only needed once)
+
+``` bash 
+docker compose exec database createdb -U recipe_user recipe_book_test 
+```
+Make sure TEST_DATABASE_URL from backend/.env.example is also set in backend/.env
+
+Run the tests;
+``` bash docker compose run --rm -e NODE_ENV=test backend npm test
+ ```
+
+The tests use a separate database to avoid affecting the development database. 
