@@ -18,3 +18,5 @@ export const recipeSchema = z.object({
   steps: z.array(z.string().min(1)),
   servings: z.number().int().positive().nullable().optional(),
 });
+
+export type RecipeInput = z.infer<typeof recipeSchema>;
