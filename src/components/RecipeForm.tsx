@@ -7,9 +7,22 @@ import {
   updateRecipe,
 } from "../api/recipesApi";
 import { Button, Field, Icon } from "../components";
+import { FALLBACK_TART_IMAGE } from "../recipes";
 import { Ingredient, Recipe, RecipePayload } from "../types";
 
 const DEFAULT_IMAGE = "/images/tomato-tart.png";
+
+function isValidImageUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith("/")) return true;
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 export function RecipeForm({
   existing,
@@ -29,6 +42,8 @@ export function RecipeForm({
   const [categoryName, setCategoryName] = useState(
     existing?.category ?? existing?.recipeCategory?.name ?? "",
   );
+  const [image, setImage] = useState(existing?.image ?? "");
+  const [previewBroken, setPreviewBroken] = useState(false);
   const [prep, setPrep] = useState(existing ? String(initialPrep) : "15");
   const [cook, setCook] = useState(existing ? String(initialCook) : "15");
   const [servings, setServings] = useState(
@@ -45,6 +60,12 @@ export function RecipeForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiError, setApiError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const trimmedImage = image.trim();
+  const previewSrc =
+    !previewBroken && trimmedImage && isValidImageUrl(trimmedImage)
+      ? trimmedImage
+      : existing?.image?.trim() || DEFAULT_IMAGE;
 
   const updateIngredient = (
     index: number,
@@ -71,6 +92,10 @@ export function RecipeForm({
     if (!description.trim())
       nextErrors.description = "Write a short description.";
     if (!categoryName) nextErrors.category = "Choose a category.";
+    if (!isValidImageUrl(image)) {
+      nextErrors.image =
+        "Enter a valid image URL (https://...) or path starting with /.";
+    }
     if (prep === "" || !Number.isFinite(prepNum) || prepNum < 0) {
       nextErrors.prep = "Enter prep time (0 or more).";
     }
@@ -111,6 +136,8 @@ export function RecipeForm({
         ? existing.categoryId
         : getCategoryIdByName(categoryName);
 
+    const finalImage = trimmedImage || existing?.image?.trim() || DEFAULT_IMAGE;
+
     const payload: RecipePayload = {
       ownerId: existing?.ownerId ?? 1,
       categoryId,
@@ -118,7 +145,7 @@ export function RecipeForm({
       description: description.trim(),
       time: totalTime,
       difficulty: existing?.difficulty ?? "Easy",
-      image: existing?.image?.trim() || DEFAULT_IMAGE,
+      image: finalImage,
       ingredients: cleanedIngredients,
       steps: cleanedSteps,
       servings: Math.round(servingsNum),
@@ -134,6 +161,7 @@ export function RecipeForm({
         {
           ...saved,
           category: saved.category || categoryName,
+          image: saved.image || finalImage,
           author: existing?.author || saved.author || "Maya Chen",
           servings: saved.servings ?? Math.round(servingsNum),
         },
@@ -233,6 +261,49 @@ export function RecipeForm({
                   <Icon name="chevron" size={17} />
                 </div>
               </Field>
+
+              <Field
+                label="Photo URL"
+                error={errors.image}
+                help="Leave empty to use the default recipe photo."
+              >
+                <input
+                  type="url"
+                  value={image}
+                  onChange={(e) => {
+                    setImage(e.target.value);
+                    setPreviewBroken(false);
+                  }}
+                  placeholder="https://... or /images/tomato-tart.png"
+                />
+              </Field>
+              <div className="image-preview-box">
+                <small>
+                  {trimmedImage &&
+                  !previewBroken &&
+                  isValidImageUrl(trimmedImage)
+                    ? "Preview of your chosen photo:"
+                    : "Preview (using default photo):"}
+                </small>
+                <div className="image-preview-frame">
+                  <img
+                    src={previewSrc}
+                    alt={
+                      title.trim()
+                        ? `${title.trim()} preview`
+                        : "Recipe preview"
+                    }
+                    onError={() => {
+                      if (!previewBroken) {
+                        setPreviewBroken(true);
+                      } else if (previewSrc !== FALLBACK_TART_IMAGE) {
+                        setImage(FALLBACK_TART_IMAGE);
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+
               <div className="three-fields">
                 <Field label="Prep time" required error={errors.prep}>
                   <div className="unit-input">
