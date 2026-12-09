@@ -3,6 +3,21 @@ import { Recipe } from './types'
 export const FALLBACK_TART_IMAGE =
   'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=1200&q=85'
 
+export function safeImageSource(value: string | undefined): string {
+  const image = value?.trim()
+  if (!image) return FALLBACK_TART_IMAGE
+  if (image.startsWith('/') && !image.startsWith('//')) return image
+
+  try {
+    const url = new URL(image)
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.href
+  } catch {
+    return FALLBACK_TART_IMAGE
+  }
+
+  return FALLBACK_TART_IMAGE
+}
+
 export const starterRecipes: Recipe[] = [
   {
     id: 1,

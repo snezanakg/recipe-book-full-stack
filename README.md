@@ -140,3 +140,24 @@ Run the tests;
  ```
 
 The tests use a separate database to avoid affecting the development database. 
+
+## Seed development recipes
+
+To populate the database with six starter recipes, start the Docker services:
+
+```bash
+docker compose up -d --build
+```
+
+Run the development seed script:
+
+```bash
+docker compose exec -e NODE_ENV=development backend npx tsx src/models/seedRecipes.ts
+```
+
+The seed script:
+- Creates starter recipes, authors and required categories.
+- Preserves the original recipe images, ingredients and instructions.
+- Skips recipes that already exist.
+- Runs only in development mode.
+- Does not delete or overwrite existing recipes.

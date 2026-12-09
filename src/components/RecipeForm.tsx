@@ -7,7 +7,7 @@ import {
   updateRecipe,
 } from "../api/recipesApi";
 import { Button, Field, Icon } from "../components";
-import { FALLBACK_TART_IMAGE } from "../recipes";
+import { FALLBACK_TART_IMAGE, safeImageSource } from "../recipes";
 import { Ingredient, Recipe, RecipePayload } from "../types";
 
 const DEFAULT_IMAGE = "/images/tomato-tart.png";
@@ -287,7 +287,7 @@ export function RecipeForm({
                 </small>
                 <div className="image-preview-frame">
                   <img
-                    src={previewSrc}
+                    src={safeImageSource(previewSrc)}
                     alt={
                       title.trim()
                         ? `${title.trim()} preview`

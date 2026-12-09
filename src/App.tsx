@@ -1,5 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import { fetchRecipes } from "./api/recipesApi";
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
   DeleteDialog,
@@ -10,10 +9,11 @@ import {
   Logo,
   MobileMenu,
   RecipeCard,
-} from "./components";
+} from './components'
 import { RecipeForm } from "./components/RecipeForm";
-import { FALLBACK_TART_IMAGE, starterRecipes } from "./recipes";
-import { Page, Recipe } from "./types";
+import { FALLBACK_TART_IMAGE, safeImageSource } from './recipes'
+import { getRecipes, getRecipe } from './lib/api'
+import { Page, Recipe } from './types'
 
 function Browse({
   recipes,
@@ -180,7 +180,7 @@ function Detail({
         <div className="detail-hero">
           <div className="detail-image">
             <img
-              src={recipe.image}
+              src={safeImageSource(recipe.image)}
               alt={recipe.title}
               onError={(e) => {
                 if (e.currentTarget.src !== FALLBACK_TART_IMAGE)
@@ -769,54 +769,70 @@ function ContentPage({
 }
 
 export default function App() {
-  const [page, setPage] = useState<Page>("browse");
-  const [signedIn, setSignedIn] = useState(false);
-  const [recipes, setRecipes] = useState<Recipe[]>(starterRecipes);
-  const [selected, setSelected] = useState<Recipe>(starterRecipes[0]);
-  const [editing, setEditing] = useState<Recipe | undefined>();
-  const [menu, setMenu] = useState(false);
-  const [deleting, setDeleting] = useState<Recipe | null>(null);
-  const [toast, setToast] = useState("");
-  const [signInTarget, setSignInTarget] = useState<Page>("form");
-
+  const [page, setPage] = useState<Page>('browse')
+  const [signedIn, setSignedIn] = useState(false)
+ const [recipes, setRecipes] = useState<Recipe[]>([])
+const [selected, setSelected] = useState<Recipe | null>(null)
+const [loading, setLoading] = useState(true)
+const [error, setError] = useState('')
+const [detailLoading, setDetailLoading] = useState(false)
+const [detailError, setDetailError] = useState('')
+  const detailRequest = useRef(0)
+  const [editing, setEditing] = useState<Recipe | undefined>()
+  const [menu, setMenu] = useState(false)
+  const [deleting, setDeleting] = useState<Recipe | null>(null)
+  const [toast, setToast] = useState('')
+  const [signInTarget, setSignInTarget] = useState<Page>('form')
   const showToast = (message: string, duration = 4000) => {
-    setToast(message);
+    setToast(message)
     window.setTimeout(() => {
-      setToast((current) => (current === message ? "" : current));
-    }, duration);
-  };
+      setToast(current => (current === message ? '' : current))
+    }, duration)
+  }
 
   useEffect(() => {
-    let active = true;
-    fetchRecipes()
-      .then((apiRecipes) => {
-        if (!active) return;
-        if (apiRecipes.length > 0) {
-          setRecipes(apiRecipes);
-          setSelected(
-            (prev) => apiRecipes.find((r) => r.id === prev.id) ?? apiRecipes[0],
-          );
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        showToast(
-          "Showing starter recipes while offline or connecting to the API.",
-        );
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  const loadRecipes = async () => {
+    setLoading(true)
+    setError('')
+
+    try {
+      const data = await getRecipes()
+      setRecipes(data)
+    } catch {
+      setError('Unable to load recipes. Please try again later.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  loadRecipes()
+}, [])
 
   const navigate = (next: Page) => {
-    setPage(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  const open = (recipe: Recipe) => {
-    setSelected(recipe);
-    navigate("detail");
-  };
+    if (next !== 'detail') {
+      detailRequest.current++
+      setDetailLoading(false)
+    }
+    setPage(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+   const open = async (recipe: Recipe) => {
+  const request = ++detailRequest.current
+  setSelected(null)
+  setDetailError('')
+  navigate('detail')
+
+  setDetailLoading(true)
+  try {
+    const data = await getRecipe(recipe.id)
+    if (request === detailRequest.current) setSelected(data)
+  } catch {
+    if (request === detailRequest.current) setDetailError('Unable to load this recipe. Please try again.')
+  } finally {
+    if (request === detailRequest.current) setDetailLoading(false)
+  }
+}
+
   const startForm = (recipe?: Recipe) => {
     if (!signedIn) {
       setSignInTarget("form");
@@ -840,8 +856,8 @@ export default function App() {
   const handleDeleted = (deletedId: number) => {
     setRecipes((current) => {
       const remaining = current.filter((r) => r.id !== deletedId);
-      if (selected.id === deletedId && remaining.length > 0) {
-        setSelected(remaining[0]);
+      if (selected?.id === deletedId) {
+        setSelected(remaining[0] ?? null);
       }
       return remaining;
     });
@@ -867,22 +883,66 @@ export default function App() {
           }}
         />
       )}
-      {page === "browse" && <Browse recipes={recipes} open={open} />}
-      {page === "detail" && (
-        <Detail
-          recipe={selected}
-          back={() => navigate("browse")}
-          edit={() => startForm(selected)}
-          remove={() => setDeleting(selected)}
-          canManage={signedIn && selected.author === "Maya Chen"}
-          canViewFull={signedIn}
-          signIn={() => {
-            setSignInTarget("detail");
-            navigate("signin");
-          }}
-        />
-      )}
-      {page === "signin" && (
+    {page === 'browse' && (
+  loading ? (
+    <main className="content-section">
+      <div className="empty-state" role="status">
+        <span className="spinner" />
+        <h2>Loading recipes...</h2>
+        <p>Fetching fresh recipes from our kitchen.</p>
+      </div>
+    </main>
+  ) : error ? (
+    <main className="content-section">
+      <div className="empty-state" role="alert">
+        <Icon name="alert" size={42} />
+        <h2>Something went wrong</h2>
+        <p>{error}</p>
+        <Button onClick={() => window.location.reload()}>
+          Try again
+        </Button>
+      </div>
+    </main>
+  ) : (
+    <Browse recipes={recipes} open={open} />
+  )
+)}
+   {page === 'detail' && (
+  detailLoading ? (
+    <main className="content-section">
+      <div className="empty-state" role="status">
+        <span className="spinner" />
+        <h2>Loading recipe...</h2>
+        <p>Getting your recipe ready.</p>
+      </div>
+    </main>
+  ) : detailError || !selected ? (
+    <main className="content-section">
+      <div className="empty-state" role="alert">
+        <Icon name="alert" size={42} />
+        <h2>Recipe unavailable</h2>
+        <p>{detailError || 'Recipe not found.'}</p>
+        <Button onClick={() => navigate('browse')}>
+          Back to recipes
+        </Button>
+      </div>
+    </main>
+  ) : (
+    <Detail
+      recipe={selected}
+      back={() => navigate('browse')}
+      edit={() => startForm(selected)}
+      remove={() => setDeleting(selected)}
+      canManage={signedIn && selected.author === 'Maya Chen'}
+      canViewFull={signedIn}
+      signIn={() => {
+        setSignInTarget('detail')
+        navigate('signin')
+      }}
+    />
+  )
+)}
+      {page === 'signin' && (
         <SignIn
           back={() => {
             setSignInTarget("form");
