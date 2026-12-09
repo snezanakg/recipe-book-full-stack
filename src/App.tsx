@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
   DeleteDialog,
@@ -777,6 +777,7 @@ const [loading, setLoading] = useState(true)
 const [error, setError] = useState('')
 const [detailLoading, setDetailLoading] = useState(false)
 const [detailError, setDetailError] = useState('')
+  const detailRequest = useRef(0)
   const [editing, setEditing] = useState<Recipe | undefined>()
   const [menu, setMenu] = useState(false)
   const [deleting, setDeleting] = useState<Recipe | null>(null)
@@ -808,22 +809,27 @@ const [detailError, setDetailError] = useState('')
 }, [])
 
   const navigate = (next: Page) => {
+    if (next !== 'detail') {
+      detailRequest.current++
+      setDetailLoading(false)
+    }
     setPage(next)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
    const open = async (recipe: Recipe) => {
+  const request = ++detailRequest.current
   setSelected(null)
-  setDetailLoading(true)
   setDetailError('')
   navigate('detail')
 
+  setDetailLoading(true)
   try {
     const data = await getRecipe(recipe.id)
-    setSelected(data)
+    if (request === detailRequest.current) setSelected(data)
   } catch {
-    setDetailError('Unable to load this recipe. Please try again.')
+    if (request === detailRequest.current) setDetailError('Unable to load this recipe. Please try again.')
   } finally {
-    setDetailLoading(false)
+    if (request === detailRequest.current) setDetailLoading(false)
   }
 }
 
