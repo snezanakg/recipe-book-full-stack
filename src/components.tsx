@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { FALLBACK_TART_IMAGE } from "./recipes";
+import { FALLBACK_TART_IMAGE, safeImageSource } from "./recipes";
 import { Page, Recipe } from "./types";
 import { deleteRecipeApi, extractApiErrorMessage } from "./api/recipesApi";
 
@@ -390,7 +390,7 @@ export function RecipeCard({
         aria-label={`View ${recipe.title}`}
       >
         <img
-          src={recipe.image}
+          src={safeImageSource(recipe.image)}
           alt=""
           onError={(e) => {
             if (e.currentTarget.src !== FALLBACK_TART_IMAGE)

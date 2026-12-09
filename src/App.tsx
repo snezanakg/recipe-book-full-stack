@@ -11,7 +11,7 @@ import {
   RecipeCard,
 } from './components'
 import { RecipeForm } from "./components/RecipeForm";
-import { FALLBACK_TART_IMAGE } from './recipes'
+import { FALLBACK_TART_IMAGE, safeImageSource } from './recipes'
 import { getRecipes, getRecipe } from './lib/api'
 import { Page, Recipe } from './types'
 
@@ -180,7 +180,7 @@ function Detail({
         <div className="detail-hero">
           <div className="detail-image">
             <img
-              src={recipe.image}
+              src={safeImageSource(recipe.image)}
               alt={recipe.title}
               onError={(e) => {
                 if (e.currentTarget.src !== FALLBACK_TART_IMAGE)
