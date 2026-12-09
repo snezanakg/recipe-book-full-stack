@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
   DeleteDialog,
@@ -979,6 +979,7 @@ const [loading, setLoading] = useState(true)
 const [error, setError] = useState('')
 const [detailLoading, setDetailLoading] = useState(false)
 const [detailError, setDetailError] = useState('')
+  const detailRequest = useRef(0)
   const [editing, setEditing] = useState<Recipe | undefined>()
   const [menu, setMenu] = useState(false)
   const [deleting, setDeleting] = useState<Recipe | null>(null)
@@ -1007,6 +1008,7 @@ const [detailError, setDetailError] = useState('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
    const open = async (recipe: Recipe) => {
+  const request = ++detailRequest.current
   setSelected(null)
   setDetailLoading(true)
   setDetailError('')
@@ -1014,11 +1016,11 @@ const [detailError, setDetailError] = useState('')
 
   try {
     const data = await getRecipe(recipe.id)
-    setSelected(data)
+    if (request === detailRequest.current) setSelected(data)
   } catch {
-    setDetailError('Unable to load this recipe. Please try again.')
+    if (request === detailRequest.current) setDetailError('Unable to load this recipe. Please try again.')
   } finally {
-    setDetailLoading(false)
+    if (request === detailRequest.current) setDetailLoading(false)
   }
 }
 
