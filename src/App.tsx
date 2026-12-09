@@ -985,6 +985,8 @@ const [detailError, setDetailError] = useState('')
   const [deleting, setDeleting] = useState<Recipe | null>(null)
   const [toast, setToast] = useState('')
   const [signInTarget, setSignInTarget] = useState<Page>('form')
+  const localRecipeIds = useRef(new Set<number>())
+  const detailRequest = useRef(0)
   useEffect(() => {
   const loadRecipes = async () => {
     setLoading(true)
@@ -1004,16 +1006,26 @@ const [detailError, setDetailError] = useState('')
 }, [])
 
   const navigate = (next: Page) => {
+    if (next !== 'detail') {
+      detailRequest.current++
+      setDetailLoading(false)
+    }
     setPage(next)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
    const open = async (recipe: Recipe) => {
   const request = ++detailRequest.current
   setSelected(null)
-  setDetailLoading(true)
   setDetailError('')
   navigate('detail')
 
+  if (localRecipeIds.current.has(recipe.id)) {
+    setSelected(recipe)
+    setDetailLoading(false)
+    return
+  }
+
+  setDetailLoading(true)
   try {
     const data = await getRecipe(recipe.id)
     if (request === detailRequest.current) setSelected(data)
@@ -1034,6 +1046,7 @@ const [detailError, setDetailError] = useState('')
     navigate('form')
   }
   const save = (recipe: Recipe) => {
+    localRecipeIds.current.add(recipe.id)
     setRecipes(current =>
       current.some(r => r.id === recipe.id)
         ? current.map(r => (r.id === recipe.id ? recipe : r))
@@ -1049,6 +1062,7 @@ const [detailError, setDetailError] = useState('')
   }
   const deleteRecipe = () => {
     if (!deleting) return
+    localRecipeIds.current.delete(deleting.id)
     setRecipes(current => current.filter(r => r.id !== deleting.id))
     setDeleting(null)
     setToast('Recipe deleted.')
