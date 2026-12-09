@@ -23,6 +23,10 @@ type ApiRecipe = {
     id: number
     name: string
   } | null
+  author?: {
+    id: number
+    displayName: string | null
+  } | null
 }
 
 function mapRecipe(recipe: ApiRecipe): Recipe {
@@ -34,7 +38,7 @@ function mapRecipe(recipe: ApiRecipe): Recipe {
     difficulty: recipe.difficulty,
     description: recipe.description,
     image: recipe.image || FALLBACK_TART_IMAGE,
-    author: `User ${recipe.ownerId}`,
+    author: recipe.author?.displayName || 'Unknown author',
     ingredients: recipe.ingredients || [],
     steps: recipe.steps || [],
   }

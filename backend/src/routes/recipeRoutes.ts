@@ -6,6 +6,7 @@ import {
   Ingredient,
   Recipe,
   RecipeIngredient,
+  User,
 } from "../models/index.js";
 import {
   recipeSchema,
@@ -15,6 +16,11 @@ import {
 const router = Router();
 
 const recipeIncludes = [
+    {
+    model: User,
+    as: "author",
+    attributes: ["id", "displayName"],
+  },
   {
     model: Category,
     as: "recipeCategory",
