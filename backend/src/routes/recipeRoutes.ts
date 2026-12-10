@@ -1,3 +1,5 @@
+import { requireFirebaseAuth } from "../middleware/requireFirebaseAuth.js";
+import { requireDatabaseUser } from "../middleware/requireDatabaseUser.js";
 import { Router } from "express";
 import type { Transaction } from "sequelize";
 import { sequelize } from "../db.js";
@@ -122,7 +124,7 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-router.post("/", async (req, res) => {
+router.post("/", requireFirebaseAuth, requireDatabaseUser, async (req, res) => {
   try {
     const parsed = recipeSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -140,7 +142,7 @@ router.post("/", async (req, res) => {
     const createdRecipeId = await sequelize.transaction(async (transaction) => {
       const newRecipe = await Recipe.create(
         {
-          ownerId: data.ownerId,
+          ownerId: res.locals.databaseUser.id,
           categoryId: data.categoryId,
           title: data.title,
           description: data.description,
@@ -169,7 +171,7 @@ router.post("/", async (req, res) => {
   }
 });
 
-router.put("/:id", async (req, res) => {
+router.put("/:id", requireFirebaseAuth, requireDatabaseUser, async (req, res) => {
   try {
     const recipeId = Number(req.params.id);
     if (!Number.isInteger(recipeId) || recipeId <= 0) {
@@ -192,13 +194,15 @@ router.put("/:id", async (req, res) => {
 
     const updated = await sequelize.transaction(async (transaction) => {
       const existingRecipe = await Recipe.findByPk(recipeId, { transaction });
-      if (!existingRecipe) {
-        return false;
-      }
+     if (!existingRecipe) {
+  return "not-found";
+}
 
+if (existingRecipe.ownerId !== res.locals.databaseUser.id) {
+  return "forbidden";
+}
       await existingRecipe.update(
         {
-          ownerId: data.ownerId,
           categoryId: data.categoryId,
           title: data.title,
           description: data.description,
@@ -213,14 +217,20 @@ router.put("/:id", async (req, res) => {
       );
 
       await syncRecipeIngredients(existingRecipe.id, data.ingredients, transaction);
-      return true;
+      return "updated";
     });
 
-    if (!updated) {
-      res.status(404).json({ error: "Recipe not found" });
-      return;
-    }
+   if (updated === "not-found") {
+  res.status(404).json({ error: "Recipe not found" });
+  return;
+}
 
+if (updated === "forbidden") {
+  res.status(403).json({
+    error: "You can only edit your own recipes.",
+  });
+  return;
+}
     const updatedRecipe = await Recipe.findByPk(recipeId, {
       include: recipeIncludes,
     });
@@ -232,26 +242,51 @@ router.put("/:id", async (req, res) => {
   }
 });
 
-router.delete("/:id", async (req, res) => {
-  try {
-    const recipeId = Number(req.params.id);
-    if (!Number.isInteger(recipeId) || recipeId <= 0) {
-      res.status(400).json({ error: "Invalid recipe id" });
-      return;
-    }
+router.delete(
+  "/:id",
+  requireFirebaseAuth,
+  requireDatabaseUser,
+  async (req, res) => {
+    try {
+      const recipeId = Number(req.params.id);
 
-    const deletedRowsCount = await Recipe.destroy({ where: { id: recipeId } });
-    if (deletedRowsCount > 0) {
-      res.status(204).send();
-    } else {
-      res.status(404).json({ error: "Recipe not found" });
-    }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Failed to delete recipe" });
-  }
-});
+      if (!Number.isInteger(recipeId) || recipeId <= 0) {
+        res.status(400).json({ error: "Invalid recipe id" });
+        return;
+      }
 
+      const recipe = await Recipe.findByPk(recipeId);
+
+      if (!recipe) {
+        res.status(404).json({ error: "Recipe not found" });
+        return;
+      }
+
+      if (recipe.ownerId !== res.locals.databaseUser.id) {
+        res.status(403).json({
+          error: "You can only delete your own recipes.",
+        });
+        return;
+      }
+
+      const deletedRowsCount = await Recipe.destroy({
+        where: {
+          id: recipeId,
+          ownerId: res.locals.databaseUser.id,
+        },
+      });
+
+      if (deletedRowsCount > 0) {
+        res.status(204).send();
+      } else {
+        res.status(404).json({ error: "Recipe not found" });
+      }
+    } catch (error) {
+      console.error(error);
+      res.status(500).json({ error: "Failed to delete recipe" });
+    }
+  },
+);
 
 
 

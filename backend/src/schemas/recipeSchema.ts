@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 export const recipeSchema = z.object({
-  ownerId: z.number().int().positive(),
   categoryId: z.number().int().positive(),
   title: z.string().trim().min(1).max(160),
   description: z.string().min(1),
