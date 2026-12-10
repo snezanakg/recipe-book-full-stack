@@ -105,7 +105,8 @@ docker compose exec database createdb -U recipe_user recipe_book_test
 Make sure TEST_DATABASE_URL from backend/.env.example is also set in backend/.env
 
 Run the tests;
-``` bash docker compose run --rm -e NODE_ENV=test backend npm test
+``` bash 
+docker compose run --rm -e NODE_ENV=test backend npm test
  ```
 
 The tests use a separate database to avoid affecting the development database. 
