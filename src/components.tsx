@@ -193,17 +193,29 @@ export function Field({
 export function Header({
   page,
   signedIn,
+  displayName,
+  email,
   navigate,
   openMenu,
   signOut,
 }: {
   page: Page;
   signedIn: boolean;
+  displayName?: string | null;
+  email?: string | null;
   navigate: (p: Page) => void;
   openMenu: () => void;
   signOut: () => void;
 }) {
   const [accountOpen, setAccountOpen] = useState(false);
+
+  const accountName = displayName?.trim() || email?.split("@")[0] || "User";
+  const firstName = accountName.split(/\s+/)[0];
+  const initials = accountName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((name) => name.charAt(0).toUpperCase())
+    .join("");
   return (
     <header className="site-header">
       <div className="header-inner">
@@ -217,13 +229,13 @@ export function Header({
           </button>
           <button
             className={page === "mine" ? "active" : ""}
-            onClick={() => (signedIn ? navigate("mine") : navigate("signin"))}
+           onClick={() => navigate("mine")}
           >
             My Recipes
           </button>
           <button
             className={page === "form" ? "active" : ""}
-            onClick={() => (signedIn ? navigate("form") : navigate("signin"))}
+            onClick={() => navigate("form")}
           >
             Add Recipe
           </button>
@@ -237,17 +249,17 @@ export function Header({
                 aria-haspopup="menu"
                 onClick={() => setAccountOpen((open) => !open)}
               >
-                <span>MC</span>
-                <b>Maya</b>
+                <span>{initials}</span>
+                <b>{firstName}</b>
                 <Icon name="chevron" size={16} />
               </button>
               {accountOpen && (
                 <div className="account-dropdown" role="menu">
                   <div className="account-summary">
-                    <span>MC</span>
+                    <span>{initials}</span>
                     <div>
-                      <b>Maya Chen</b>
-                      <small>maya@example.com</small>
+                      <b>{accountName}</b>
+                      <small>{email}</small>
                     </div>
                   </div>
                   <button
@@ -301,15 +313,25 @@ export function Header({
 
 export function MobileMenu({
   signedIn,
+  displayName,
+  email,
   close,
   navigate,
   signOut,
 }: {
   signedIn: boolean;
+  displayName?: string | null;
+  email?: string | null;
   close: () => void;
   navigate: (p: Page) => void;
   signOut: () => void;
 }) {
+  const accountName = displayName?.trim() || email?.split("@")[0] || "User";
+  const initials = accountName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((name) => name.charAt(0).toUpperCase())
+    .join("");
   const go = (p: Page) => {
     navigate(p);
     close();
@@ -334,10 +356,10 @@ export function MobileMenu({
         </div>
         {signedIn && (
           <div className="drawer-user">
-            <span>MC</span>
+            <span>{initials}</span>
             <div>
-              <b>Maya Chen</b>
-              <small>maya@example.com</small>
+              <b>{accountName}</b>
+              <small>{email}</small>
             </div>
           </div>
         )}
@@ -345,10 +367,10 @@ export function MobileMenu({
           <button onClick={() => go("browse")}>
             Browse Recipes <Icon name="arrow" />
           </button>
-          <button onClick={() => go(signedIn ? "mine" : "signin")}>
+          <button onClick={() => go("mine")}>
             My Recipes <Icon name="arrow" />
           </button>
-          <button onClick={() => go(signedIn ? "form" : "signin")}>
+          <button onClick={() => go("form")}>
             Add Recipe <Icon name="arrow" />
           </button>
         </nav>

@@ -52,7 +52,6 @@ export type Recipe = {
 }
 
 export type RecipePayload = {
-  ownerId: number
   categoryId: number
   title: string
   description: string
