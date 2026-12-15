@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { sequelize } from "../db.js";
 import { Category, Recipe, User } from "./index.js";
 import { seedDefaultCategories } from "./seedCategories.js";
+import { syncRecipeIngredients } from "../services/recipeIngredients.js";
 
 type StarterRecipe = {
   title: string;
@@ -68,14 +69,9 @@ async function seedRecipes() {
       continue;
     }
 
-    const response = await fetch(
-      "http://localhost:3000/api/recipes",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+    await sequelize.transaction(async (transaction) => {
+      const newRecipe = await Recipe.create(
+        {
           ownerId: user.id,
           categoryId: category.id,
           title: recipe.title,
@@ -86,15 +82,16 @@ async function seedRecipes() {
           ingredients: recipe.ingredients,
           steps: recipe.steps,
           servings: null,
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      throw new Error(
-        `Failed to seed ${recipe.title}: ${await response.text()}`,
+        },
+        { transaction },
       );
-    }
+
+      await syncRecipeIngredients(
+        newRecipe.id,
+        recipe.ingredients,
+        transaction,
+      );
+    });
 
     console.log(`Created: ${recipe.title}`);
   }

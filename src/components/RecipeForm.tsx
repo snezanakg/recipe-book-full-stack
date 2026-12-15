@@ -139,7 +139,6 @@ export function RecipeForm({
     const finalImage = trimmedImage || existing?.image?.trim() || DEFAULT_IMAGE;
 
     const payload: RecipePayload = {
-      ownerId: existing?.ownerId ?? 1,
       categoryId,
       title: title.trim(),
       description: description.trim(),
@@ -162,7 +161,7 @@ export function RecipeForm({
           ...saved,
           category: saved.category || categoryName,
           image: saved.image || finalImage,
-          author: existing?.author || saved.author || "Maya Chen",
+          author: saved.author || "Unknown author",
           servings: saved.servings ?? Math.round(servingsNum),
         },
         Boolean(existing),

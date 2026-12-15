@@ -1,12 +1,23 @@
 import axios from 'axios'
 import { FALLBACK_TART_IMAGE } from '../recipes'
 import { Ingredient, Recipe, RecipePayload } from '../types'
+import { firebaseAuth } from '../lib/firebase'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3000/api',
   headers: {
     'Content-Type': 'application/json',
   },
+})
+api.interceptors.request.use(async config => {
+  const user = firebaseAuth.currentUser
+
+  if (user) {
+    const token = await user.getIdToken()
+    config.headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  return config
 })
 
 export const CATEGORY_OPTIONS: { id: number; name: string }[] = [
@@ -67,7 +78,7 @@ export function normalizeRecipe(raw: Record<string, unknown>): Recipe {
 
   return {
     id: Number(raw.id),
-    ownerId: raw.ownerId !== undefined ? Number(raw.ownerId) : 1,
+    ownerId: raw.ownerId !== undefined ? Number(raw.ownerId) : undefined,
     categoryId:
       raw.categoryId !== undefined
         ? Number(raw.categoryId)
@@ -83,7 +94,11 @@ export function normalizeRecipe(raw: Record<string, unknown>): Recipe {
       typeof raw.image === 'string' && raw.image.trim()
         ? raw.image
         : FALLBACK_TART_IMAGE,
-    author: typeof raw.author === 'string' && raw.author.trim() ? raw.author : 'Maya Chen',
+      author:
+        typeof raw.author === 'string' && raw.author.trim()
+         ? raw.author
+         : (raw.author as { displayName?: string | null } | null)?.displayName
+           ||  'Unknown author',
     ingredients: normalizeIngredients(rawIngredients),
     steps: Array.isArray(raw.steps) ? raw.steps.map(s => String(s)) : [],
     recipeCategory: raw.recipeCategory as Recipe['recipeCategory'],
@@ -134,4 +149,18 @@ export async function updateRecipe(id: number, payload: RecipePayload): Promise<
 
 export async function deleteRecipeApi(id: number): Promise<void> {
   await api.delete(`/recipes/${id}`)
+}
+export type AuthenticatedUser = {
+  id: number
+  uid: string
+  email: string | null
+  displayName: string | null
+}
+
+export async function fetchCurrentUser(): Promise<AuthenticatedUser> {
+  const response = await api.get<{
+    user: AuthenticatedUser
+  }>('/me')
+
+  return response.data.user
 }

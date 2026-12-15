@@ -14,7 +14,19 @@ import { RecipeForm } from "./components/RecipeForm";
 import { FALLBACK_TART_IMAGE, safeImageSource } from './recipes'
 import { getRecipes, getRecipe } from './lib/api'
 import { Page, Recipe } from './types'
-
+import {
+  signInWithEmailAndPassword,
+  onAuthStateChanged,
+  signOut,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+} from 'firebase/auth'
+import { firebaseAuth } from './lib/firebase'
+import {
+  fetchCurrentUser,
+  type AuthenticatedUser,
+} from './api/recipesApi'
 function Browse({
   recipes,
   open,
@@ -304,25 +316,53 @@ function Detail({
 }
 
 function SignIn({
-  onSuccess,
   back,
+  authLoading,
+  authError,
 }: {
-  onSuccess: () => void;
   back: () => void;
+  authLoading: boolean;
+  authError: string;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) {
-      setError("Enter your email and password to continue.");
-      return;
-    }
-    setLoading(true);
-    window.setTimeout(onSuccess, 650);
-  };
+  const [rememberMe, setRememberMe] = useState(false);
+ const submit = async (e: FormEvent) => {
+  e.preventDefault();
+
+if (loading || authLoading) return;
+
+setError("");
+  if (!email.trim() || !password) {
+    setError("Enter your email and password to continue.");
+    return;
+  }
+
+  setLoading(true);
+
+  try {
+    await setPersistence(
+      firebaseAuth,
+      rememberMe
+        ? browserLocalPersistence
+        : browserSessionPersistence,
+    );
+
+    await signInWithEmailAndPassword(
+      firebaseAuth,
+      email.trim(),
+      password,
+    );
+  } catch {
+    setError(
+      "Unable to sign in. Please check your email and password and try again.",
+    );
+  } finally {
+    setLoading(false);
+  }
+};
   return (
     <main className="signin-page">
       <div className="signin-art">
@@ -348,15 +388,15 @@ function SignIn({
               inspiration in one place.
             </p>
           </div>
-          {error && (
-            <div className="inline-error">
-              <Icon name="alert" />
-              <span>
-                <b>We couldn’t sign you in</b>
-                {error}
-              </span>
-            </div>
-          )}
+         {(error || authError) && (
+  <div className="inline-error">
+    <Icon name="alert" />
+    <span>
+      <b>We couldn't sign you in</b>
+      {error || authError}
+    </span>
+  </div>
+)}
           <form onSubmit={submit}>
             <Field label="Email address" required>
               <input
@@ -378,20 +418,23 @@ function SignIn({
             </Field>
             <div className="signin-options">
               <label>
-                <input type="checkbox" /> Remember me
+               <input
+               type="checkbox"
+                checked={rememberMe}
+
+                onChange={(e) => setRememberMe(e.target.checked)}
+                /> Remember me
               </label>
               <button type="button">Forgot password?</button>
             </div>
-            <Button type="submit" loading={loading}>
-              Sign in
-            </Button>
+            <Button type="submit" loading={loading || authLoading}>
+          Sign in
+       </Button>
           </form>
           <p className="signup-copy">
             New to Three Leaves? <button>Create an account</button>
           </p>
-          <small className="demo-hint">
-            Prototype tip: enter any email and password.
-          </small>
+
         </div>
       </div>
     </main>
@@ -400,18 +443,22 @@ function SignIn({
 
 function MyRecipes({
   recipes,
+  ownerId,
   add,
   open,
   edit,
   remove,
 }: {
   recipes: Recipe[];
+  ownerId: number | undefined;
   add: () => void;
   open: (r: Recipe) => void;
   edit: (r: Recipe) => void;
   remove: (r: Recipe) => void;
 }) {
-  const mine = recipes.filter((r) => r.author === "Maya Chen");
+  const mine = recipes.filter(
+    (r) => ownerId !== undefined && r.ownerId === ownerId
+  );
   return (
     <main className="my-page">
       <div className="my-wrap">
@@ -770,7 +817,13 @@ function ContentPage({
 
 export default function App() {
   const [page, setPage] = useState<Page>('browse')
-  const [signedIn, setSignedIn] = useState(false)
+const [currentUser, setCurrentUser] =
+  useState<AuthenticatedUser | null>(null)
+
+const [authLoading, setAuthLoading] = useState(true)
+const [authError, setAuthError] = useState('')
+
+const signedIn = currentUser !== null
  const [recipes, setRecipes] = useState<Recipe[]>([])
 const [selected, setSelected] = useState<Recipe | null>(null)
 const [loading, setLoading] = useState(true)
@@ -782,7 +835,49 @@ const [detailError, setDetailError] = useState('')
   const [menu, setMenu] = useState(false)
   const [deleting, setDeleting] = useState<Recipe | null>(null)
   const [toast, setToast] = useState('')
-  const [signInTarget, setSignInTarget] = useState<Page>('form')
+    const [signInTarget, setSignInTarget] = useState<Page>('form')
+
+  useEffect(() => {
+    let active = true
+    let requestId = 0
+
+    const unsubscribe = onAuthStateChanged(firebaseAuth, async (user) => {
+      const request = ++requestId
+
+      setAuthLoading(true)
+      if (user) setAuthError('')
+      setCurrentUser(null)
+
+      try {
+        if (user) {
+          const profile = await fetchCurrentUser()
+
+          if (active && request === requestId) {
+            setCurrentUser(profile)
+          }
+        }
+      } catch (error) {
+        console.error('Unable to load authenticated user:', error)
+
+        if (active && request === requestId) {
+          setAuthError(
+            'Unable to load your account. Please try signing in again.'
+          )
+          await signOut(firebaseAuth).catch(console.error)
+        }
+      } finally {
+        if (active && request === requestId) {
+          setAuthLoading(false)
+        }
+      }
+    })
+
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
+
   const showToast = (message: string, duration = 4000) => {
     setToast(message)
     window.setTimeout(() => {
@@ -807,15 +902,38 @@ const [detailError, setDetailError] = useState('')
 
   loadRecipes()
 }, [])
-
-  const navigate = (next: Page) => {
-    if (next !== 'detail') {
-      detailRequest.current++
-      setDetailLoading(false)
-    }
-    setPage(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+const navigate = (next: Page) => {
+  if ((next === 'form' || next === 'mine') && !signedIn) {
+    setSignInTarget(next)
+    next = 'signin'
   }
+
+  if (next !== 'detail') {
+    detailRequest.current++
+    setDetailLoading(false)
+  }
+
+  setPage(next)
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+  useEffect(() => {
+    if (page !== 'signin' || authLoading || !currentUser) {
+      return
+    }
+
+    setEditing(undefined)
+    navigate(signInTarget)
+    setSignInTarget('form')
+
+    showToast(
+      signInTarget === 'detail'
+        ? 'Signed in successfully. The full recipe is now available.'
+        : 'Signed in successfully.',
+      3500
+    )
+  }, [page, authLoading, currentUser, signInTarget])
+
+
    const open = async (recipe: Recipe) => {
   const request = ++detailRequest.current
   setSelected(null)
@@ -830,6 +948,22 @@ const [detailError, setDetailError] = useState('')
     if (request === detailRequest.current) setDetailError('Unable to load this recipe. Please try again.')
   } finally {
     if (request === detailRequest.current) setDetailLoading(false)
+  }
+}
+const handleSignOut = async () => {
+  try {
+    await signOut(firebaseAuth)
+    setCurrentUser(null)
+    setAuthError('')
+    setEditing(undefined)
+    setDeleting(null)
+    setMenu(false)
+    setSignInTarget('form')
+    navigate('browse')
+    showToast('You have been signed out.', 3500)
+  } catch (error) {
+    console.error('Unable to sign out:', error)
+    showToast('Unable to sign out. Please try again.')
   }
 }
 
@@ -871,17 +1005,15 @@ const [detailError, setDetailError] = useState('')
   return (
     <div className="app-shell">
       {page !== "signin" && (
-        <Header
-          page={page}
-          signedIn={signedIn}
-          navigate={navigate}
-          openMenu={() => setMenu(true)}
-          signOut={() => {
-            setSignedIn(false);
-            showToast("You’ve been signed out.", 3500);
-            navigate("browse");
-          }}
-        />
+      <Header
+  page={page}
+  signedIn={signedIn}
+  displayName={currentUser?.displayName}
+   email={currentUser?.email}
+  navigate={navigate}
+  openMenu={() => setMenu(true)}
+ signOut={handleSignOut}
+/>
       )}
     {page === 'browse' && (
   loading ? (
@@ -933,7 +1065,7 @@ const [detailError, setDetailError] = useState('')
       back={() => navigate('browse')}
       edit={() => startForm(selected)}
       remove={() => setDeleting(selected)}
-      canManage={signedIn && selected.author === 'Maya Chen'}
+      canManage={currentUser !== null && selected.ownerId === currentUser.id}
       canViewFull={signedIn}
       signIn={() => {
         setSignInTarget('detail')
@@ -943,40 +1075,32 @@ const [detailError, setDetailError] = useState('')
   )
 )}
       {page === 'signin' && (
+
         <SignIn
-          back={() => {
-            setSignInTarget("form");
-            navigate("browse");
-          }}
-          onSuccess={() => {
-            setSignedIn(true);
-            setEditing(undefined);
-            navigate(signInTarget);
-            setSignInTarget("form");
-            showToast(
-              signInTarget === "detail"
-                ? "Signed in successfully. The full recipe is now available."
-                : "Signed in successfully.",
-              3500,
-            );
-          }}
-        />
+  authLoading={authLoading}
+  authError={authError}
+  back={() => {
+    setSignInTarget("form");
+    navigate("browse");
+  }}
+/>
       )}
-      {page === "form" && (
+  {page === "form" && signedIn && !authLoading && (
         <RecipeForm
           existing={editing}
           cancel={() => navigate(editing ? "detail" : "mine")}
           onSaved={handleSaved}
         />
       )}
-      {page === "mine" && (
+      {page === "mine" && signedIn && !authLoading && (
         <MyRecipes
-          recipes={recipes}
-          add={() => startForm()}
-          open={open}
-          edit={(r) => startForm(r)}
-          remove={setDeleting}
-        />
+  recipes={recipes}
+  ownerId={currentUser?.id}
+  add={() => startForm()}
+  open={open}
+  edit={(r) => startForm(r)}
+  remove={setDeleting}
+/>
       )}
       {(
         ["seasonal", "guides", "story", "community", "contact"] as Page[]
@@ -994,15 +1118,15 @@ const [detailError, setDetailError] = useState('')
       {page !== "signin" && <Footer navigate={navigate} />}
       {menu && (
         <MobileMenu
-          signedIn={signedIn}
-          close={() => setMenu(false)}
-          navigate={navigate}
-          signOut={() => {
-            setSignedIn(false);
-            navigate("browse");
-          }}
-        />
-      )}
+    signedIn={signedIn}
+    displayName={currentUser?.displayName}
+    email={currentUser?.email}
+    close={() => setMenu(false)}
+    navigate={navigate}
+    signOut={handleSignOut}
+  />
+)}
+
       {deleting && (
         <DeleteDialog
           recipe={deleting}

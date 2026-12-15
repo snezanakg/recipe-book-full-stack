@@ -35,3 +35,22 @@ it('should reject a recipe with missing title', () => {
   const result = recipeSchema.safeParse(invalidRecipe)
   expect(result.success).toBe(false)
 })
+
+describe('recipe ownership validation', () => {
+  it('should validate a recipe without an ownerId', () => {
+    const { ownerId, ...recipe } = validRecipe;
+
+    const result = recipeSchema.safeParse(recipe);
+
+    expect(result.success).toBe(true);
+  });
+
+  it('should ignore a client-provided ownerId', () => {
+    const result = recipeSchema.parse({
+      ...validRecipe,
+      ownerId: 999,
+    });
+
+    expect(result).not.toHaveProperty('ownerId');
+  });
+});

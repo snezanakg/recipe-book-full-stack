@@ -28,13 +28,15 @@ type ApiRecipe = {
     displayName: string | null
   } | null
 }
-
 function mapRecipe(recipe: ApiRecipe): Recipe {
   return {
     id: recipe.id,
+    ownerId: recipe.ownerId,
+    categoryId: recipe.categoryId,
     title: recipe.title,
     category: recipe.recipeCategory?.name || 'Uncategorized',
     time: recipe.time,
+    servings: recipe.servings ?? 4,
     difficulty: recipe.difficulty,
     description: recipe.description,
     image: recipe.image || FALLBACK_TART_IMAGE,
@@ -43,7 +45,6 @@ function mapRecipe(recipe: ApiRecipe): Recipe {
     steps: recipe.steps || [],
   }
 }
-
 export async function getRecipes(): Promise<Recipe[]> {
   const response = await api.get<ApiRecipe[]>('/recipes')
   return response.data.map(mapRecipe)
