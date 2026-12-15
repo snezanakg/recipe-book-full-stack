@@ -16,7 +16,7 @@ export const requireDatabaseUser: RequestHandler = async (
   }
 
   try {
-    const [user] = await User.findOrCreate({
+    const [user, created] = await User.findOrCreate({
       where: {
         firebaseUid: firebaseUser.uid,
       },
@@ -26,6 +26,26 @@ export const requireDatabaseUser: RequestHandler = async (
         displayName: firebaseUser.displayName,
       },
     });
+
+    if (!created) {
+      if (
+        firebaseUser.displayName &&
+        user.displayName !== firebaseUser.displayName
+      ) {
+        user.displayName = firebaseUser.displayName;
+      }
+
+      if (
+        firebaseUser.email &&
+        user.email !== firebaseUser.email
+      ) {
+        user.email = firebaseUser.email;
+      }
+
+      if (user.changed()) {
+        await user.save();
+      }
+    }
 
     response.locals.databaseUser = user;
 

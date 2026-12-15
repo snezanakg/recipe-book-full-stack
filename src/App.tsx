@@ -16,6 +16,8 @@ import { getRecipes, getRecipe } from './lib/api'
 import { Page, Recipe } from './types'
 import {
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
   onAuthStateChanged,
   signOut,
   setPersistence,
@@ -319,50 +321,112 @@ function SignIn({
   back,
   authLoading,
   authError,
+  setRegistrationPending,
 }: {
   back: () => void;
   authLoading: boolean;
   authError: string;
+  setRegistrationPending: (pending: boolean) => void;
 }) {
+  const [registering, setRegistering] = useState(false);
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
- const submit = async (e: FormEvent) => {
-  e.preventDefault();
 
-if (loading || authLoading) return;
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
 
-setError("");
-  if (!email.trim() || !password) {
-    setError("Enter your email and password to continue.");
-    return;
-  }
+    if (loading || authLoading) return;
 
-  setLoading(true);
+    setError("");
 
-  try {
-    await setPersistence(
-      firebaseAuth,
-      rememberMe
-        ? browserLocalPersistence
-        : browserSessionPersistence,
-    );
+    if (!email.trim() || !password) {
+      setError("Enter your email and password.");
+      return;
+    }
 
-    await signInWithEmailAndPassword(
-      firebaseAuth,
-      email.trim(),
-      password,
-    );
-  } catch {
-    setError(
-      "Unable to sign in. Please check your email and password and try again.",
-    );
-  } finally {
-    setLoading(false);
-  }
-};
+    if (registering) {
+      if (!fullName.trim()) {
+        setError("Please enter your full name.");
+        return;
+      }
+
+      if (password.length < 6) {
+        setError("Password must contain at least 6 characters.");
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        setError("Passwords do not match.");
+        return;
+      }
+    }
+
+    setLoading(true);
+    if (registering) {
+  setRegistrationPending(true);
+}
+
+    try {
+      await setPersistence(
+        firebaseAuth,
+        rememberMe
+          ? browserLocalPersistence
+          : browserSessionPersistence,
+      );
+
+      if (registering) {
+        const credential = await createUserWithEmailAndPassword(
+          firebaseAuth,
+          email.trim(),
+          password,
+        );
+
+        await updateProfile(credential.user, {
+          displayName: fullName.trim(),
+        });
+
+        await credential.user.getIdToken(true);
+
+        await signOut(firebaseAuth);
+
+        await signInWithEmailAndPassword(
+          firebaseAuth,
+          email.trim(),
+          password,
+        );
+      } else {
+        await signInWithEmailAndPassword(
+          firebaseAuth,
+          email.trim(),
+          password,
+        );
+      }
+    } catch (err) {
+      console.error("Authentication failed:", err);
+
+      setError(
+        registering
+          ? "Unable to create your account. Please check your details."
+          : "Unable to sign in. Please check your email and password.",
+      );
+        } finally {
+      setLoading(false);
+      setRegistrationPending(false);
+    }
+  };
+
+  const toggleMode = () => {
+    setRegistering(!registering);
+    setError("");
+    setPassword("");
+    setConfirmPassword("");
+  };
+
   return (
     <main className="signin-page">
       <div className="signin-art">
@@ -374,30 +438,59 @@ setError("");
           <small>Three Leaves Kitchen</small>
         </div>
       </div>
+
       <div className="signin-panel">
         <div className="signin-inner">
           <Logo onClick={back} />
+
           <button className="back-link" onClick={back}>
             <Icon name="back" size={18} /> Back to browsing
           </button>
+
           <div className="signin-copy">
-            <span className="script">Welcome back</span>
-            <h1>Sign in to your kitchen</h1>
+            <span className="script">
+              {registering ? "Welcome to our kitchen" : "Welcome back"}
+            </span>
+
+            <h1>
+              {registering
+                ? "Create your account"
+                : "Sign in to your kitchen"}
+            </h1>
+
             <p>
               Save favourites, share recipes, and keep all your cooking
               inspiration in one place.
             </p>
           </div>
-         {(error || authError) && (
-  <div className="inline-error">
-    <Icon name="alert" />
-    <span>
-      <b>We couldn't sign you in</b>
-      {error || authError}
-    </span>
-  </div>
-)}
+
+          {(error || authError) && (
+            <div className="inline-error">
+              <Icon name="alert" />
+              <span>
+                <b>
+                  {registering
+                    ? "Unable to create account"
+                    : "We couldn't sign you in"}
+                </b>
+                {error || authError}
+              </span>
+            </div>
+          )}
+
           <form onSubmit={submit}>
+            {registering && (
+              <Field label="Full name" required>
+                <input
+                  type="text"
+                  autoComplete="name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Enter your full name"
+                />
+              </Field>
+            )}
+
             <Field label="Email address" required>
               <input
                 type="email"
@@ -407,34 +500,64 @@ setError("");
                 placeholder="you@example.com"
               />
             </Field>
+
             <Field label="Password" required>
               <input
                 type="password"
-                autoComplete="current-password"
+                autoComplete={
+                  registering ? "new-password" : "current-password"
+                }
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
               />
             </Field>
+
+            {registering && (
+              <Field label="Confirm password" required>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm your password"
+                />
+              </Field>
+            )}
+
             <div className="signin-options">
               <label>
-               <input
-               type="checkbox"
-                checked={rememberMe}
-
-                onChange={(e) => setRememberMe(e.target.checked)}
-                /> Remember me
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                />
+                Remember me
               </label>
-              <button type="button">Forgot password?</button>
-            </div>
-            <Button type="submit" loading={loading || authLoading}>
-          Sign in
-       </Button>
-          </form>
-          <p className="signup-copy">
-            New to Three Leaves? <button>Create an account</button>
-          </p>
 
+              {!registering && (
+                <button type="button">Forgot password?</button>
+              )}
+            </div>
+
+            <Button type="submit" loading={loading || authLoading}>
+              {registering ? "Create account" : "Sign in"}
+            </Button>
+          </form>
+
+          <p className="signup-copy">
+            {registering
+              ? "Already have an account? "
+              : "New to Three Leaves? "}
+
+            <button
+              type="button"
+              onClick={toggleMode}
+              disabled={loading || authLoading}
+            >
+              {registering ? "Sign in" : "Create an account"}
+            </button>
+          </p>
         </div>
       </div>
     </main>
@@ -821,6 +944,7 @@ const [currentUser, setCurrentUser] =
   useState<AuthenticatedUser | null>(null)
 
 const [authLoading, setAuthLoading] = useState(true)
+const [registrationPending, setRegistrationPending] = useState(false)
 const [authError, setAuthError] = useState('')
 
 const signedIn = currentUser !== null
@@ -917,7 +1041,7 @@ const navigate = (next: Page) => {
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
   useEffect(() => {
-    if (page !== 'signin' || authLoading || !currentUser) {
+    if (page !== 'signin' || authLoading || registrationPending || !currentUser) {
       return
     }
 
@@ -931,7 +1055,7 @@ const navigate = (next: Page) => {
         : 'Signed in successfully.',
       3500
     )
-  }, [page, authLoading, currentUser, signInTarget])
+  }, [page, authLoading, registrationPending, currentUser, signInTarget])
 
 
    const open = async (recipe: Recipe) => {
@@ -1075,10 +1199,10 @@ const handleSignOut = async () => {
   )
 )}
       {page === 'signin' && (
-
-        <SignIn
+<SignIn
   authLoading={authLoading}
   authError={authError}
+  setRegistrationPending={setRegistrationPending}
   back={() => {
     setSignInTarget("form");
     navigate("browse");
